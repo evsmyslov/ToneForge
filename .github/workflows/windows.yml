@@ -1,0 +1,45 @@
+name: Windows audio build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -A x64 -DCMAKE_POLICY_VERSION_MINIMUM=3.10
+      - run: cmake --build build --config Release --target ToneForge engine_test --parallel 3
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Exercise packaged models and desktop startup
+        shell: pwsh
+        run: |
+          foreach ($arg in '--self-test','--ui-smoke') {
+            $p = Start-Process build/Release/ToneForge.exe -ArgumentList $arg -PassThru
+            if (!$p.WaitForExit(180000)) { $p.Kill(); throw "Timed out $arg" }
+            if ($p.ExitCode -ne 0) { Get-Content toneforge-check.txt; throw "Failed $arg" }
+          }
+      - name: Collect portable build
+        run: |
+          mkdir dist
+          Copy-Item build/Release/ToneForge.exe,README.md,THIRD_PARTY_NOTICES.md,toneforge-check.txt,licenses -Destination dist -Recurse
+          Compress-Archive dist/* ToneForge-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToneForge-Windows-x64
+          path: ToneForge-Windows-x64.zip
+  preview:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ToneForge-Windows-x64
+      - name: Publish verified preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v0.0.2-preview.${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" ToneForge-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ToneForge Windows x64 · $tag" --notes "Unsigned personal preview. Open the ZIP and run ToneForge.exe. Includes the DSP verification report."

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "afterlife-inspired-lead-example",
+  "name": "Afterlife-inspired Lead (concept)",
+  "inspiration": {"artist": "Avenged Sevenfold", "song": "Afterlife", "guitarist": "Synyster Gates"},
+  "status": "unvalidated illustrative data; not a verified tone",
+  "inputTrimDb": -6,
+  "outputTrimDb": -12,
+  "chain": [
+    {"type": "gate", "thresholdDb": -48},
+    {"type": "overdrive", "drive": 0.15, "tone": 0.55},
+    {"type": "amp", "mode": "nam", "assetId": null, "gain": 0.65},
+    {"type": "cabinet", "assetId": null},
+    {"type": "eq", "lowCutHz": 90, "highCutHz": 8000},
+    {"type": "delay", "timeMs": 320, "feedback": 0.22, "mix": 0.15},
+    {"type": "reverb", "mix": 0.10}
+  ],
+  "notes": "Missing model and cabinet assets intentionally. Parameter scales illustrative. Do not auto-load as a playable preset. Requires licensed assets, calibration and listening tests."
+}
