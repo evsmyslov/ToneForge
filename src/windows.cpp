@@ -1,12 +1,22 @@
 #define DR_WAV_IMPLEMENTATION
+#include <windows.h>
 #include "verify.hpp"
 #include <commctrl.h>
 #include <commdlg.h>
+#include <shellapi.h>
 #include <portaudio.h>
 #include <pa_win_wasapi.h>
 #include <xmmintrin.h>
 #include <set>
 #include <sstream>
+
+namespace tf {
+std::span<const unsigned char> resource(int id) {
+    auto entry=FindResourceA(nullptr,MAKEINTRESOURCEA(id),RT_RCDATA);
+    if(!entry) throw std::runtime_error("Factory asset is missing.");
+    return {static_cast<const unsigned char*>(LockResource(LoadResource(nullptr,entry))),SizeofResource(nullptr,entry)};
+}
+}
 
 using namespace tf;
 namespace {
@@ -25,8 +35,8 @@ fs::path statePath(){
     if(!n || n>=32768)throw std::runtime_error("Local AppData unavailable.");
     return fs::path(path)/L"ToneForge"/L"settings.json";
 }
-enum Id {Search=10,Library,Fave,Name,Save,Star,Input,Output,Channel,Rate,Buffer,Exclusive,Start,Stop,Mute,Bypass,Model,IR,Full,Reset,Refresh,Time,Knob=100};
-const wchar_t* knobNames[]={L"Input trim",L"Output level",L"Drive",L"EQ brightness",L"Delay mix",L"Gate threshold",L"Compression",L"Chorus",L"Room reverb"};
+enum Id {Search=10,Library,Fave,Name,Save,Star,Input,Output,Channel,Rate,Buffer,Exclusive,Start,Stop,Mute,Bypass,Model,IR,Full,Reset,Refresh,Time,Tremolo,Knob=100};
+const wchar_t* knobNames[]={L"Input trim",L"Output level",L"Drive",L"EQ brightness",L"Delay mix",L"Gate threshold",L"Compression",L"Mod depth",L"Room reverb"};
 struct App{
     HWND w{},ctl[150]{},values[9]{},subtitle{},status{},readout{},assetInfo{};
     HFONT font{},heading{}; HBRUSH bg=CreateSolidBrush(RGB(28,30,33)),panel=CreateSolidBrush(RGB(43,46,50));
@@ -61,6 +71,9 @@ struct App{
             if(j.at("version")!=1)throw std::runtime_error("Unknown settings version");
             auto list=factory();for(auto& item:j.at("presets"))list.push_back(parse(item));
             auto stars=j.at("favorites").get<std::set<std::string>>(); auto index=j.at("selected").get<size_t>();
+            // Reject malformed optional device fields before building UI controls.
+            (void)j.value("rate",48000);(void)j.value("buffer",128);(void)j.value("channel",0);
+            (void)j.value("exclusive",false);(void)j.value("input",std::string{});(void)j.value("output",std::string{});
             if(index>=list.size())throw std::runtime_error("Invalid selection");
             presets=std::move(list); favorites=std::move(stars); selected=index; saved=j;
         }catch(const std::exception&){loadedWarning="Saved settings could not be read. Factory presets loaded.";}
@@ -100,7 +113,7 @@ struct App{
         assetInfo=label(L"",248,329,640);
         combo(Time,L"Delay time (ms)",248,359,124);
         for(int t:{150,240,310,380,405,450,500})add(Time,std::to_wstring(t),t);
-        button(Bypass,L"Bypass FX",395,380,115,true);button(Mute,L"Mute",525,380,100,true);check(Mute,true);
+        button(Bypass,L"Bypass FX",395,380,115,true);button(Mute,L"Mute",525,380,100,true);check(Mute,true);button(Tremolo,L"Tremolo mode",635,380,175,true);
         combo(Input,L"Guitar input",248,436,302);combo(Output,L"Headphone output",563,436,305);
         combo(Channel,L"Input channel",248,502,105);combo(Rate,L"Sample rate",366,502,112);combo(Buffer,L"Buffer (frames)",490,502,120);
         add(Rate,L"48000 Hz",48000);add(Rate,L"44100 Hz",44100);choose(Rate,saved.value("rate",48000)==44100?1:0);
@@ -152,7 +165,7 @@ struct App{
         rig.apply(edit);
     }
     void update(){
-        list();displayParams();SetWindowTextW(subtitle,wide(edit.name).c_str());check(Star,favorites.count(edit.name));check(Full,edit.fullRig);
+        list();displayParams();check(Tremolo,edit.tremolo);SetWindowTextW(subtitle,wide(edit.name).c_str());check(Star,favorites.count(edit.name));check(Full,edit.fullRig);
         for(int i=0;i<SendMessageW(ctl[Time],CB_GETCOUNT,0,0);++i)if(SendMessageW(ctl[Time],CB_GETITEMDATA,i,0)==edit.delayMs)choose(Time,i);
         const wchar_t* models[]={L"Comet",L"Forge",L"Basalt",L"Glass",L"Ember"};
         auto model=edit.modelPath.empty()?std::wstring(models[edit.model-101]):fs::u8path(edit.modelPath).filename().wstring();
@@ -214,6 +227,7 @@ struct App{
         else if(id==Refresh)devices();
         else if(id==Input && code==CBN_SELCHANGE)channels();
         else if(id==Mute){rig.engine.control.mute=checked(Mute);if(stream)say(checked(Mute)?L"Output muted.":L"Audio running.");}
+        else if(id==Tremolo){edit.tremolo=checked(Tremolo);rig.apply(edit);}
         else if(id==Bypass)rig.engine.control.bypass=checked(Bypass);
         else if((id==Search && code==EN_CHANGE)||id==Fave)list();
         else if(id==Library && code==LBN_SELCHANGE){
@@ -261,6 +275,18 @@ LRESULT CALLBACK windowProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
 }
 int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR command,int show){
     if(std::string(command)=="--self-test")return verify();
+    if(std::string(command).starts_with("--render")){
+        int n=0;auto args=CommandLineToArgvW(GetCommandLineW(),&n);
+        if(!args)return 2;
+        struct FreeArgs{wchar_t** p;~FreeArgs(){LocalFree(p);}} cleanup{args};
+        try{
+            if(n!=5)throw std::runtime_error("Expected --render input.wav output.wav preset-name");
+            auto choices=factory();auto name=utf(args[4]);
+            auto selected=std::find_if(choices.begin(),choices.end(),[&](const auto& p){return p.name==name;});
+            if(selected==choices.end())throw std::runtime_error("Unknown factory preset.");
+            renderWav(args[2],args[3],*selected);return 0;
+        }catch(const std::exception& e){std::ofstream("toneforge-render-error.txt")<<e.what();return 1;}
+    }
     if(std::string(command)=="--ui-smoke")show=SW_SHOWNORMAL;
     HANDLE instance=CreateMutexW(nullptr,FALSE,L"Local\\ToneForge-Desktop");
     if(GetLastError()==ERROR_ALREADY_EXISTS){if(auto existing=FindWindowW(L"ToneForgeMain",nullptr))SetForegroundWindow(existing);return 0;}
@@ -271,7 +297,23 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR command,int show){
     auto win=CreateWindowW(cls.lpszClassName,L"ToneForge | Personal guitar processor",style,CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,h,nullptr);
     if(!win)return 3;ShowWindow(win,show);UpdateWindow(win);
     if(std::string(command)=="--ui-smoke"){
-        bool ok=IsWindowVisible(win)&&SendMessageW(app->ctl[Library],LB_GETCOUNT,0,0)==5 && app->checked(Mute);
+        bool ok=IsWindowVisible(win)&&SendMessageW(app->ctl[Library],LB_GETCOUNT,0,0)>=5 && app->checked(Mute);
+        // Use a fresh temporary AppData root for the persistence check; leave user settings untouched.
+        auto temp=fs::temp_directory_path()/("ToneForge-ui-"+std::to_string(GetCurrentProcessId()));
+        if(!fs::create_directory(temp))return 5;
+        SetEnvironmentVariableW(L"LOCALAPPDATA",temp.c_str());
+        try{
+            SetWindowTextW(app->ctl[Search],L"synyster");
+            ok=ok && SendMessageW(app->ctl[Library],LB_GETCOUNT,0,0)==2;
+            SetWindowTextW(app->ctl[Search],L"");
+            app->selected=0;app->edit=app->presets[0];
+            app->edit.p[4]=27;
+            SetWindowTextW(app->ctl[Name],L"Smoke test lead");
+            app->cmd(Save,BN_CLICKED);app->check(Star,true);app->cmd(Star,BN_CLICKED);
+            App restored;restored.load();
+            ok=ok && restored.edit.name=="Smoke test lead" && restored.edit.p[4]==27 && restored.favorites.count("Smoke test lead");
+        }catch(const std::exception&){ok=false;}
+        std::error_code ignored;fs::remove_all(temp,ignored);
         DestroyWindow(win);return ok?0:4;
     }
     MSG m;while(GetMessageW(&m,nullptr,0,0)>0){if(!IsDialogMessageW(win,&m)){TranslateMessage(&m);DispatchMessageW(&m);}}

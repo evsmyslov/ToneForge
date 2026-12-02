@@ -13,7 +13,7 @@ inline float db(float x) { return std::pow(10.f,x/20.f); }
 struct Controls {
     std::atomic<float> input{1}, output{0.25f}, drive{1}, tone{0}, echo{0.15f};
     std::atomic<float> gate{0.001f}, compression{0.2f}, chorus{0}, room{0.08f};
-    std::atomic<bool> mute{true}, bypass{false};
+    std::atomic<bool> mute{true}, bypass{false}, tremolo{false};
 };
 static_assert(std::atomic<float>::is_always_lock_free && std::atomic<bool>::is_always_lock_free);
 
@@ -56,7 +56,7 @@ struct MemoryLine {
 class Engine {
     MemoryLine delay, modulation, roomA, roomB;
     float rate{}, smooth{}, release{}, bassCoef{}, eqCoef{}, envelope{}, low{}, eqLow{};
-    float inGain{}, outGain{}, driveGain{1}, eq{}, mix{}, gateGain{}, wet{}, phase{};
+    float inGain{}, outGain{}, driveGain{1}, eq{}, mix{}, gateGain{}, wet{}, phase{}, tremPhase{}, modMix{}, modeMix{};
     int echoFrames{};
 public:
     Controls control;
@@ -69,7 +69,7 @@ public:
         delay.prepare(hz); modulation.prepare(hz/20);
         roomA.prepare(int(rate*.0371f)); roomB.prepare(int(rate*.0493f));
         echoFrames=std::clamp(hz*delayMs/1000,1,hz-1);
-        cab.prepare(std::move(ir)); envelope=low=eqLow=inGain=outGain=eq=mix=wet=phase=0;
+        cab.prepare(std::move(ir)); envelope=low=eqLow=inGain=outGain=eq=mix=wet=phase=tremPhase=modMix=modeMix=0;
         driveGain=1; gateGain=0;
     }
     template<class Amp> void process(const float* src, float* dst, int frames, int stride, int channel, Amp&& amp) {
@@ -78,6 +78,7 @@ public:
         const float in=control.input.load(), out=control.mute.load()?0.f:control.output.load();
         const float gain=control.drive.load(), color=control.tone.load(), echo=control.echo.load();
         const float threshold=control.gate.load(), comp=control.compression.load();
+        const float mode=control.tremolo.load()?1.f:0.f;
         const float mod=control.chorus.load(), reverb=control.room.load(), blend=control.bypass.load()?0.f:1.f;
         for(int at=0;at<frames;at+=block) {
             const int n=std::min(block,frames-at);
@@ -97,13 +98,18 @@ public:
                 float x=cab.tick(clean(signal[i]));
                 eqLow+=(x-eqLow)*eqCoef; eq+=(color-eq)*smooth;
                 x+=eq*(x-eqLow);
-                if(mod>0) {
+                modMix+=(mod-modMix)*smooth; modeMix+=(mode-modeMix)*smooth;
+                float original=x;
+                if(modMix>.00001f) {
                     const float offset=rate*(.011f+.002f*std::sin(phase));
                     int whole=int(offset);
                     float a=modulation.read(whole), b=modulation.read(whole+1);
-                    x+=mod*((a+(offset-whole)*(b-a))-x);
+                    float chorusDelta=a+(offset-whole)*(b-a)-x;
+                    float tremDelta=-x*(.5f+.5f*std::sin(tremPhase));
+                    x+=modMix*std::lerp(chorusDelta,tremDelta,modeMix);
                 }
-                modulation.push(x); phase+=2.199115f/rate; if(phase>6.283185f)phase-=6.283185f;
+                tremPhase+=22.61947f/rate; if(tremPhase>6.283185f)tremPhase-=6.283185f;
+                modulation.push(original); phase+=2.199115f/rate; if(phase>6.283185f)phase-=6.283185f;
                 const float rep=delay.read(echoFrames);
                 delay.push(x+.25f*rep); mix+=(echo-mix)*smooth; x+=mix*rep;
                 float a=roomA.data[roomA.pos], b=roomB.data[roomB.pos];

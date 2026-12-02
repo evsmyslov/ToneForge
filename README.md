@@ -22,3 +22,5 @@ Afterlife Lead — насыщенный Comet с кабинетом Modern 4x12 
 Windows x64, Visual Studio 2022 с Desktop development with C++, CMake 3.24+, Git. Для разработки: cmake -S . -B build -A x64, затем cmake --build build --config Release --target ToneForge engine_test. Тесты: ctest --test-dir build -C Release --output-on-failure. Проверка всех встроенных цепочек: ToneForge.exe --self-test. Результат записывается в toneforge-check.txt. Воспроизведение использует C++, PortAudio, cwASIO и NeuralAmpModelerCore.
 
 [Статус](PROJECT_STATUS.md) · [План](ROADMAP.md) · [Сторонние материалы](THIRD_PARTY_NOTICES.md)
+
+Для обработки собственной чистой DI-записи доступна команда `ToneForge.exe --render input.wav output.wav "Afterlife Lead"`. На входе WAV 44,1/48 кГц, используется первый канал. Выход — новый стереофайл той же длительности. Лимит записи — 16 777 216 кадров и 128 МиБ исходного WAV. Существующий выходной файл отклоняется.
