@@ -21,13 +21,15 @@ jobs:
           }
       - uses: actions/checkout@v4
         with:
-          ref: 0ccc0c76db306eff5b1bdacd24758cb2a2905455
+          ref: d7745483ae32c85e71d105ec08c3dd59edb1a5db
           path: previous
       - name: Compare the previous and new DSP on the same Windows runner
         run: |
           cmake -S previous -B previous-build -A x64 -DCMAKE_POLICY_VERSION_MINIMUM=3.10
           cmake --build previous-build --config Release --target ToneForge --parallel 3
           python tests/compare.py previous-build/Release/ToneForge.exe build/Release/ToneForge.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/auditions.py previous-build/Release/ToneForge.exe build/Release/ToneForge.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Content performance.md -TotalCount 8
           Add-Type -AssemblyName System.Drawing
@@ -42,7 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ToneForge-Windows-x64
-          path: ToneForge-Windows-x64.zip
+          path: |
+            ToneForge-Windows-x64.zip
+            ToneForge-tone-comparison.zip
   preview:
     needs: verify
     if: github.ref == 'refs/heads/main'
@@ -58,4 +62,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v0.1.0-studio.${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" ToneForge-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ToneForge Windows x64 · $tag" --notes "Unsigned personal preview. Open the ZIP and run ToneForge.exe. Includes the DSP verification report."
+          gh release create "$tag" ToneForge-Windows-x64.zip ToneForge-tone-comparison.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ToneForge Windows x64 · $tag" --notes "Unsigned personal preview. Open the ZIP and run ToneForge.exe. Includes the DSP verification report."

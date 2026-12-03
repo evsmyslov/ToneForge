@@ -59,6 +59,20 @@ struct MemoryLine {
 
 class Engine {
     MemoryLine delay, modulation, roomA, roomB;
+    std::array<MemoryLine,4> hallLines;
+    std::array<float,4> damp{},feedback{};
+    bool hall{};
+    float hallTick(float input){
+        std::array<float,4> read{};
+        float sum=0;
+        for(int i=0;i<4;i++){
+            read[i]=hallLines[i].data[hallLines[i].pos];
+            damp[i]+=.45f*(read[i]-damp[i]);sum+=damp[i];
+        }
+        // Orthogonal feedback matrix spreads reflections; dry path has no lookahead.
+        for(int i=0;i<4;i++)hallLines[i].push(input*.5f+(sum*.5f-damp[i])*feedback[i]);
+        return (read[0]+read[1]-read[2]+read[3])*.65f;
+    }
     float rate{}, smooth{}, release{}, bassCoef{}, eqCoef{}, envelope{}, low{}, eqLow{};
     float inGain{}, outGain{}, driveGain{1}, eq{}, mix{}, gateGain{}, wet{}, phase{}, tremPhase{}, modMix{}, modeMix{};
     int echoFrames{},nextEcho{};
@@ -67,7 +81,12 @@ public:
     Controls control;
     Cabinet cab;
     std::atomic<float> inPeak{}, outPeak{};
-    void prepare(int hz, int delayMs, std::vector<float> ir) {
+    void prepare(int hz, int delayMs, std::vector<float> ir,bool longHall=false) {
+        hall=longHall; damp.fill(0);
+        if(hall){
+            constexpr float seconds[]={.0313f,.0437f,.0577f,.0691f};
+            for(int i=0;i<4;i++){hallLines[i].prepare(int(hz*seconds[i]));feedback[i]=std::pow(.001f,seconds[i]/2.65f);}
+        }
         rate=float(hz); smooth=1-std::exp(-1.f/(rate*0.006f));
         release=std::exp(-1.f/(rate*0.075f));
         bassCoef=1-std::exp(-6.283185f*90/rate); eqCoef=1-std::exp(-6.283185f*1350/rate);
@@ -131,8 +150,13 @@ public:
                 float rep=delay.read(echoFrames);
                 if(tapBlend<1){rep=std::lerp(rep,delay.read(nextEcho),tapBlend);tapBlend+=1.f/(.015f*rate);if(tapBlend>=1)echoFrames=nextEcho;}
                 delay.push(x+.25f*rep); mix+=(echo-mix)*smooth; x+=mix*rep;
-                float a=roomA.data[roomA.pos], b=roomB.data[roomB.pos];
-                roomA.push(x+.52f*b); roomB.push(x-.43f*a); roomMix+=(reverb-roomMix)*smooth;x+=roomMix*(a+b)*.5f;
+                float reflections;
+                if(hall)reflections=hallTick(x);
+                else{
+                    float a=roomA.data[roomA.pos], b=roomB.data[roomB.pos];
+                    roomA.push(x+.52f*b);roomB.push(x-.43f*a);reflections=(a+b)*.5f;
+                }
+                roomMix+=(reverb-roomMix)*smooth;x+=roomMix*reflections;
                 outGain+=(out-outGain)*smooth; wet+=(blend-wet)*smooth;
                 float y=clean((dry[i]+wet*(x-dry[i]))*outGain);
                 // Zero look-ahead soft limiter. Ceiling stays below -2 dBFS.

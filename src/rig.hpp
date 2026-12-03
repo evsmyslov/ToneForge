@@ -29,30 +29,33 @@ struct Preset {
     bool tremolo=false;
     bool operator==(const Preset&) const = default;
     unsigned enabled=allStages;
+    bool hall=false;
     int voice=-1; // Factory inspiration retained by personal copies.
 };
+inline constexpr unsigned cleanChain=allStages & ~(1u<<Drive) & ~(1u<<Gate);
 inline std::vector<Preset> factory(){
     return {
-        {"Afterlife Lead","Synyster Gates / Avenged Sevenfold","","",101,106,310,false,{0,-12,4,11,18,-65,22,0,9}},
-        {"Afterlife Rhythm","Synyster Gates / Avenged Sevenfold","","",102,106,240,false,{0,-12,2,7,0,-55,4,0,2}},
-        {"Change","Stephen Carpenter / Deftones","","",103,106,380,false,{0,-12,1,-17,5,-62,5,9,11}},
+        {"Afterlife Lead","Synyster Gates / Avenged Sevenfold","","",101,107,265,false,{0,-12,2,-9,12,-73,8,0,5}},
+        {"Afterlife Rhythm","Synyster Gates / Avenged Sevenfold","","",102,106,240,false,{0,-13,5,4,0,-58,0,0,0}},
+        {"Change","Stephen Carpenter / Deftones","","",103,106,380,false,{0,-12,5,-8,0,-68,0,0,4}},
         {"Can't Stop","John Frusciante / Red Hot Chili Peppers","","",104,107,150,false,{0,-10,1,18,0,-69,47,0,3}},
         {"Like a Stone","Tom Morello / Audioslave","","",105,107,405,false,{0,-12,0,-12,8,-69,12,52,10},true},
-        {"Hallelujah","Jeff Buckley","","",104,107,310,false,{0,-10,-7,10,9,-84,14,0,48}},
-        {"Dream Brother","Jeff Buckley","","",104,107,405,false,{0,-10,-5,-10,22,-82,10,34,35}}};
+        {"Hallelujah","Jeff Buckley","","",104,108,310,false,{0,-8,0,16,0,-84,0,0,50},false,cleanChain,true},
+        {"Dream Brother","Jeff Buckley","","",104,108,285,false,{0,-9,0,4,7,-82,5,22,19},false,cleanChain,true},
+        {"Change - Intro","Deftones","","",105,107,330,false,{-4,-10,0,-21,6,-76,0,18,14},false,cleanChain}};
 }
 constexpr int mins[]={-24,-48,-12,-80,0,-90,0,0,0};
 constexpr int maxs[]={18,0,18,80,65,-30,100,60,60};
 inline Json serialize(const Preset& v){
     return {{"name",v.name},{"artist",v.artist},{"model",v.model},{"cab",v.cab},{"delayMs",v.delayMs},
-            {"params",v.p},{"modelPath",v.modelPath},{"irPath",v.irPath},{"fullRig",v.fullRig},{"tremolo",v.tremolo},{"enabled",v.enabled},{"voice",v.voice}};
+            {"params",v.p},{"modelPath",v.modelPath},{"irPath",v.irPath},{"fullRig",v.fullRig},{"tremolo",v.tremolo},{"enabled",v.enabled},{"voice",v.voice},{"hall",v.hall}};
 }
 inline Preset parse(const Json& j){
     Preset v;
     v.name=j.at("name"); v.artist=j.at("artist"); v.model=j.at("model"); v.cab=j.at("cab");
     v.delayMs=j.at("delayMs"); v.p=j.at("params").get<decltype(v.p)>();
-    v.modelPath=j.at("modelPath"); v.irPath=j.at("irPath"); v.fullRig=j.at("fullRig"); v.tremolo=j.value("tremolo",false);v.enabled=j.value("enabled",allStages)&allStages;v.voice=j.value("voice",-1);
-    if(v.name.empty() || v.name.size()>240 || v.model<101 || v.model>105 || v.cab<106 || v.cab>107 || v.delayMs<1 || v.delayMs>999)
+    v.modelPath=j.at("modelPath"); v.irPath=j.at("irPath"); v.fullRig=j.at("fullRig"); v.tremolo=j.value("tremolo",false);v.enabled=j.value("enabled",allStages)&allStages;v.hall=j.value("hall",false);v.voice=j.value("voice",-1);
+    if(v.name.empty() || v.name.size()>240 || v.model<101 || v.model>105 || v.cab<106 || v.cab>108 || v.delayMs<1 || v.delayMs>999)
         throw std::runtime_error("Invalid preset.");
     for(int i=0;i<9;++i) if(v.p[i]<mins[i] || v.p[i]>maxs[i]) throw std::runtime_error("Invalid effect setting.");
     return v;
@@ -106,9 +109,21 @@ public:
         if(expected!=44100 && expected!=48000) throw std::runtime_error("Use a NAM with an explicit 44100 or 48000 Hz rate.");
         modelHz=int(expected); loaded->Reset(modelHz,int(in.size()));
         std::vector<float> taps;
-        if(!p.fullRig) taps=loadIR(get(p.cab,p.irPath),rate);
+        if(!p.fullRig){
+            if(p.cab==108 && p.irPath.empty()){
+                // Original clean combo voicing: bass roll-off, two cone poles and a short reflection.
+                taps.resize(rate/180);
+                float low=0,cone=0,speaker=0;
+                const float bass=1-std::exp(-6.283185f*95/rate), roll=1-std::exp(-6.283185f*4300/rate);
+                for(size_t i=0;i<taps.size();++i){
+                    float impulse=i==0?1.f:i==size_t(rate*.00036f)?-.14f:0.f;
+                    low+=bass*(impulse-low);cone+=roll*(impulse-low-cone);speaker+=roll*(cone-speaker);
+                    taps[i]=speaker*std::min(1.f,float(taps.size()-i)/24);
+                }
+            }else taps=loadIR(get(p.cab,p.irPath),rate);
+        }
         model=std::move(loaded);
-        engine.prepare(rate,p.delayMs,std::move(taps));
+        engine.prepare(rate,p.delayMs,std::move(taps),p.hall);
         history.fill(0); nextDevice=nextModel=0; lastInput=0; apply(p);
     }
     void apply(const Preset& p){

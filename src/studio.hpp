@@ -23,6 +23,7 @@ constexpr StageSpec stages[]={
  {"OUT","Master output","Уровень выхода перед защитным лимитером.",1}
 };
 constexpr const char* paramNames[]={"Input trim","Output trim","Boost","Brightness","Delay mix","Threshold","Amount","Depth","Room mix"};
+constexpr const char* cabinets[]={"Modern 4 × 12","Vintage 4 × 12","Open combo · DSP"};
 constexpr const char* models[]={"Comet","Forge","Basalt","Glass","Ember"};
 inline const char* driverName(PaHostApiTypeId api){return api==paCwASIO?"ASIO":api==paWASAPI?"WASAPI":"MME";}
 inline void textColor(ImU32 c,const char* s){ui::TextColored(color(c),"%s",s);}
@@ -166,16 +167,16 @@ struct Studio:Session{
     ui::Dummy(sz(1,4));textColor(mutedInk,stage==AmpStage?"TONEFORGE    /    AMPLIFIER":stage==CabStage?"TONEFORGE    /    CABINET":"TONEFORGE    /    SIGNAL PROCESSOR");
     if(stage==AmpStage||stage==CabStage){
         bool amp=stage==AmpStage;
-        std::string asset=amp?(edit.modelPath.empty()?models[edit.model-101]:leaf(edit.modelPath)):(edit.irPath.empty()?(edit.cab==106?"Modern 4 × 12":"Vintage 4 × 12"):leaf(edit.irPath));
+        std::string asset=amp?(edit.modelPath.empty()?models[edit.model-101]:leaf(edit.modelPath)):(edit.irPath.empty()?cabinets[edit.cab-106]:leaf(edit.irPath));
         heading(asset.c_str());
         auto g=ui::GetCursorScreenPos();float w=std::min(span,S(580)),h=S(42);
         d->AddRectFilled(g,{g.x+w,g.y+h},IM_COL32(18,20,21,255),S(2));
         for(float x=S(5);x<w-S(5);x+=S(7))for(float y=S(5);y<h-S(3);y+=S(6))
             d->AddCircleFilled({g.x+x,g.y+y},S(1.3f),IM_COL32(60,62,61,255),5);
-        ui::Dummy({w,h});ui::TextWrapped("%s",amp?"NAM · усиление и эквализация доступны в отдельных блоках Drive и EQ.":"WAV IR · положение микрофона записано в импульсе.");
+        ui::Dummy({w,h});ui::TextWrapped("%s",amp?"NAM · усиление и эквализация доступны в отдельных блоках Drive и EQ.":edit.cab==108&&edit.irPath.empty()?"Открытое комбо · расчётный фильтр.":"WAV IR · положение микрофона записано в импульсе.");
         if(button(amp?"Загрузить NAM…":"Загрузить IR…"))chooseAsset(amp);
         ui::SameLine();if(ui::BeginCombo("##model",amp?"Усилитель":"Кабинет")){
-            int count=amp?5:2;for(int i=0;i<count;i++)if(ui::Selectable(amp?models[i]:i?"Vintage 4 × 12":"Modern 4 × 12")){
+            int count=amp?5:3;for(int i=0;i<count;i++)if(ui::Selectable(amp?models[i]:cabinets[i])){
                 auto p=edit;if(amp){p.model=101+i;p.modelPath.clear();}else{p.cab=106+i;p.irPath.clear();p.fullRig=false;}use(p);}
             ui::EndCombo();}
         if(!amp){bool full=edit.fullRig;if(ui::Checkbox("Кабинет уже записан в NAM",&full)){auto p=edit;p.fullRig=full;use(p);}}
@@ -192,6 +193,7 @@ struct Studio:Session{
         ui::SetCursorScreenPos({top.x,top.y+pedalHeight});ui::Dummy({pedalWidth,0});ui::EndGroup();
         ui::SameLine();ui::BeginGroup();ui::TextWrapped("%s",m.caption);
         if(stage==Delay){ui::SetNextItemWidth(S(112));ui::DragInt("Time",&edit.delayMs,1,1,999,"%d ms",ImGuiSliderFlags_AlwaysClamp);}
+        if(stage==Reverb){bool h=edit.hall;if(ui::Checkbox("Длинный зал",&h)){auto p=edit;p.hall=h;use(p);}}
         if(stage==Mod)ui::Checkbox("Тремоло",&edit.tremolo);ui::EndGroup();
     }
     bool on=edit.enabled&(1u<<stage);if(ui::Checkbox("Блок включён",&on))edit.enabled^=1u<<stage;

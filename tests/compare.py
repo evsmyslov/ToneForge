@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as folder:
             if match := row.match(line):
                 name, p50, p99 = match.groups()
                 runs[index].setdefault(name, []).append((float(p50), float(p99)))
-assert runs[0].keys() == runs[1].keys() and len(runs[0]) == 70
+assert runs[0].keys() <= runs[1].keys() and len(runs[0]) == 70
 with open("performance.md", "w", encoding="utf8") as out:
     print("# Windows x64 Release DSP comparison\n", file=out)
     print("Three runs per executable, alternating on one runner. Values are percentages of one block deadline. The aggregate is the median across 70 preset/rate/buffer combinations. Offline DSP only. Physical I/O latency and UI load during live play are unmeasured.\n", file=out)

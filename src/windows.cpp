@@ -76,7 +76,7 @@ void check(bool value,const char* message){if(!value)throw std::runtime_error(me
 void smokeState(Studio& s){
     s.selected=5;s.edit=s.bank[5];s.edit.p[0]=-8;s.saveAs("Smoke / Glass",false);s.flipFavorite();s.sidebar=305;s.library=false;s.store();
     Studio reload;reload.load();check(reload.edit.name=="Smoke / Glass" && reload.edit.p[0]==-8&&reload.stars.count(reload.edit.name)&&!reload.library && reload.sidebar==305,"Persistence");
-    reload.saveAs("Renamed",true);reload.remove();check(reload.bank.size()==7,"Preset CRUD");
+    reload.saveAs("Renamed",true);reload.remove();check(int(reload.bank.size())==reload.stock,"Preset CRUD");
     s.remove();s.select(0);s.library=true;s.sidebar=250;s.view=0;s.quick=false;s.stage=AmpStage;
     PitchProbe probe;probe.wanted=true;std::array<float,4096> sine{};
     for(int i=0;i<4096;i++)sine[i]=.2f*std::sin(i*6.2831853f*110/48000);

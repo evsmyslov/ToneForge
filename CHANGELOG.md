@@ -1,3 +1,7 @@
+## Song tones
+
+Revoiced both Buckley and Afterlife presets. Added a separate Change intro, clean combo cabinet and damped hall. Accompanying WAV comparisons are level matched.
+
 ## ASIO device discovery
 
 - Accept standard ASIO drivers that decline cwASIO instance naming. Use the correct backend for channel labels and the control panel. Audio I/O diagnostics list x64 and x86 registrations separately from available devices.

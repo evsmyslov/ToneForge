@@ -7,11 +7,12 @@ struct Info {const char *artist,*player,*genre,*type,*hint,*pickup;};
 constexpr Info voices[]={
  {"Avenged Sevenfold","Synyster Gates","Metal","Lead","Плотная середина и короткое эхо для быстрых пассажей.","Бриджевый хамбакер"},
  {"Avenged Sevenfold","Synyster Gates","Metal","Rhythm","Сухая атака для ритмических рисунков.","Бриджевый хамбакер"},
- {"Deftones","Stephen Carpenter","Alternative","High Gain","Тёмный перегруз с мягким движением хоруса.","Бриджевый хамбакер"},
+ {"Deftones","Stephen Carpenter","Alternative","High Gain","Припев · Drop C. Плотные низкие аккорды, без хоруса и эха.","Бриджевый хамбакер"},
  {"Red Hot Chili Peppers","John Frusciante","Funk rock","Clean","Упругая атака и короткая комната.","Нековый сингл"},
  {"Audioslave","Tom Morello","Alternative","Crunch","Пульсирующее тремоло для аккомпанемента.","Нековый датчик"},
- {"Jeff Buckley","Jeff Buckley","Alternative","Clean","Чистое арпеджио с длинным пространственным хвостом.","Нековый сингл"},
- {"Jeff Buckley","Jeff Buckley","Alternative","Ambient","Мягкий хорус и повтор с задержкой 405 мс.","Нековый сингл"}
+ {"Jeff Buckley","Jeff Buckley","Alternative","Clean","Grace · вступление. Играйте перебором, оставляя струны звучать в паузах.","Нековый сингл"},
+ {"Jeff Buckley","Jeff Buckley","Alternative","Ambient","Вступление · чистая атака, неглубокая модуляция и тихие отражения.","Нековый сингл"},
+ {"Deftones","Chino Moreno / Stephen Carpenter","Alternative","Crunch","Вступление и куплет · Drop C. Лёгкий край перегруза, медленное движение.","Попробуйте оба датчика"}
 };
 inline fs::path statePath(){wchar_t p[32768]{};auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",p,32768);if(!n||n>=32768)throw std::runtime_error("LocalAppData unavailable");return fs::path(p)/L"ToneForge/settings.json";}
 inline void writeJSON(const fs::path& path,const Json& j){
@@ -38,9 +39,9 @@ struct Session {
  bool dirty()const{return edit!=bank[selected];}
  void load(){
     audio.scan();auto file=statePath();if(!fs::exists(file)){view=1;return;}
-    auto j=loadJSON(file);int v=j.at("version");if(v<1||v>3)throw std::runtime_error("Неизвестный формат настроек.");
+    auto j=loadJSON(file);int v=j.at("version");if(v<1||v>4)throw std::runtime_error("Неизвестный формат настроек.");
     auto list=bank;for(auto& p:j.at("presets"))list.push_back(parse(p));
-    int idx=j.value("selected",0);if(v==1 && idx>=5)idx+=stock-5;
+    int idx=j.value("selected",0);int oldStock=v==1?5:v<=3?7:stock;if(idx>=oldStock)idx+=stock-oldStock;
     selected=std::clamp(idx,0,int(list.size())-1);bank=std::move(list);edit=bank[selected];stars=j.at("favorites").get<decltype(stars)>();
     recent=j.value("recent",recent);quick=j.value("quick",false);library=j.value("library",true);sidebar=std::clamp(j.value("sidebar",260.f),190.f,430.f);
     folds=j.value("folds",folds);auto r=j.value("bounds",std::array<long,4>{});bounds={r[0],r[1],r[2],r[3]};
@@ -55,7 +56,7 @@ struct Session {
  void store()try{
     Json list=Json::array();for(int i=stock;i<int(bank.size());i++)list.push_back(serialize(bank[i]));
     if(window&&!IsIconic(window)&&!IsZoomed(window))GetWindowRect(window,&bounds);
-    writeJSON(statePath(),{{"version",3},{"presets",list},{"selected",selected},{"favorites",stars},{"recent",recent},{"folds",folds},{"library",library},{"sidebar",sidebar},{"quick",quick},{"configured",!first},
+    writeJSON(statePath(),{{"version",4},{"presets",list},{"selected",selected},{"favorites",stars},{"recent",recent},{"folds",folds},{"library",library},{"sidebar",sidebar},{"quick",quick},{"configured",!first},
       {"expanded",{expanded.left,expanded.top,expanded.right,expanded.bottom}},{"bounds",{bounds.left,bounds.top,bounds.right,bounds.bottom}},{"driver",int(audio.driver)},{"input",audio.deviceName(audio.inputId)},{"output",audio.deviceName(audio.outputId)},{"outputPair",audio.outputPair},{"channel",audio.inputChannel},{"rate",audio.sampleRate},{"buffer",audio.bufferSize},{"exclusive",audio.exclusiveMode}});
  }
  catch(const std::exception& e){infoMessage=e.what();}
