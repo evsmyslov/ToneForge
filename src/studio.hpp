@@ -126,10 +126,10 @@ struct Studio:Session{
     }
  }
  int pendingAction{};
- void knob(int index,bool small=false){
+ void knob(int index,bool compact=false){
     ui::PushID(index);int& value=edit.p[index];int lo=mins[index],hi=maxs[index];
     const char* unit=(index<3||index==5)?"dB":"%";ui::BeginGroup();textColor(mutedInk,paramNames[index]);
-    float r=S(small?22:40),pad=S(7);auto pos=ui::GetCursorScreenPos();ImVec2 c{pos.x+r+pad,pos.y+r+pad};
+    float r=S(compact?22:40),pad=S(7);auto pos=ui::GetCursorScreenPos();ImVec2 c{pos.x+r+pad,pos.y+r+pad};
     ui::InvisibleButton("dial",{2*(r+pad),2*(r+pad)},ImGuiButtonFlags_EnableNav);
     bool hover=ui::IsItemHovered(),focus=ui::IsItemFocused();auto& io=ui::GetIO();
     auto id=ui::GetItemID();auto storage=ui::GetStateStorage();
@@ -145,14 +145,14 @@ struct Studio:Session{
     d->AddCircleFilled(c,r,IM_COL32(13,14,16,255),48);d->AddCircle(c,r,focus?copper:line,48,S(1));d->AddCircleFilled(c,r*.80f,IM_COL32(64,65,65,255),48);d->AddCircle(c,r*.77f,IM_COL32(91,91,88,255),48);
     d->PathArcTo(c,r*.96f,start,end,40);d->PathStroke(line,0,S(3));d->PathArcTo(c,r*.96f,start,angle,40);d->PathStroke(copper,0,S(3));
     d->AddLine({c.x+std::cos(angle)*r*.39f,c.y+std::sin(angle)*r*.39f},{c.x+std::cos(angle)*r*.75f,c.y+std::sin(angle)*r*.75f},ink,S(3));
-    ui::SetNextItemWidth(2*(r+pad));char fmt[24];snprintf(fmt,sizeof(fmt),"%%d %s",unit);
+    ui::SetNextItemWidth(2*(r+pad));char fmt[24];snprintf(fmt,sizeof(fmt),"%%d %s",unit[0]=='%'?"%%":unit);
     if(ui::DragInt("##value",&value,1,lo,hi,fmt,ImGuiSliderFlags_AlwaysClamp))value=std::clamp(value,lo,hi);
     tip("Ctrl+щелчок для ввода числа");ui::EndGroup();ui::PopID();
  }
  void chooseAsset(bool amp){
     auto f=fileDialog(window,amp?L"NAM model\0*.nam\0\0":L"Cabinet WAV\0*.wav\0\0");if(f.empty())return;
     auto p=edit;if(amp)p.modelPath=f;else{p.irPath=f;p.fullRig=false;}
-    Rig validation;validation.prepare(p,audio.sampleRate);use(p);
+    try{Rig validation;validation.prepare(p,audio.sampleRate);use(p);}catch(const std::exception& e){infoMessage=e.what();}
  }
  void equipment(){
     auto& v=info(edit);textColor(copper,(std::string(v.artist)+"   /   "+v.type).c_str());heading((edit.name+(dirty()?"  *":"")).c_str());
