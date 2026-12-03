@@ -1,3 +1,7 @@
+# Studio preview
+
+Current implementation and operating instructions are in README.md. Each Windows package contains its own offline DSP report, baseline comparison and rendered studio screenshot. Physical Audiowave, wireless headphones and end-to-end latency remain unverified. Historical milestones follow.
+
 # Обновление подключения и редактора
 
 Семь пресетов, включая Hallelujah и Dream Brother. Отдельная проверка наушников, индикаторы, подбор формата и резервный MME. Личные пресеты из предыдущей версии мигрируют при чтении. Аппаратный тест Audiowave остаётся открытым.

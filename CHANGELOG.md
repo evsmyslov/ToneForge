@@ -1,3 +1,10 @@
+# 0.1.0 Studio preview
+
+- Native Win32/D3D11 equipment editor, preset library, fixed signal chain and Quick Play.
+- ASIO4ALL channel names and independent stereo output pair, headphone check, chromatic tuner and input/output diagnostics.
+- Seven factory presets, JSON exchange, personal preset management and v1/v2 settings migration.
+- Windows UI smoke matrix and paired DSP benchmark in portable release.
+
 # Обновление подключения и редактора
 
 Семь пресетов, включая Hallelujah и Dream Brother. Отдельная проверка наушников, индикаторы, подбор формата и резервный MME. Личные пресеты из предыдущей версии мигрируют при чтении. Аппаратный тест Audiowave остаётся открытым.

@@ -27,6 +27,9 @@ struct Preset {
     // Input dB, output dB, boost dB, brightness %, delay %, gate dB, compressor %, chorus %, room %.
     std::array<int,9> p{0,-12,4,8,18,-64,20,0,9};
     bool tremolo=false;
+    bool operator==(const Preset&) const = default;
+    unsigned enabled=allStages;
+    int voice=-1; // Factory inspiration retained by personal copies.
 };
 inline std::vector<Preset> factory(){
     return {
@@ -42,13 +45,13 @@ constexpr int mins[]={-24,-48,-12,-80,0,-90,0,0,0};
 constexpr int maxs[]={18,0,18,80,65,-30,100,60,60};
 inline Json serialize(const Preset& v){
     return {{"name",v.name},{"artist",v.artist},{"model",v.model},{"cab",v.cab},{"delayMs",v.delayMs},
-            {"params",v.p},{"modelPath",v.modelPath},{"irPath",v.irPath},{"fullRig",v.fullRig},{"tremolo",v.tremolo}};
+            {"params",v.p},{"modelPath",v.modelPath},{"irPath",v.irPath},{"fullRig",v.fullRig},{"tremolo",v.tremolo},{"enabled",v.enabled},{"voice",v.voice}};
 }
 inline Preset parse(const Json& j){
     Preset v;
     v.name=j.at("name"); v.artist=j.at("artist"); v.model=j.at("model"); v.cab=j.at("cab");
     v.delayMs=j.at("delayMs"); v.p=j.at("params").get<decltype(v.p)>();
-    v.modelPath=j.at("modelPath"); v.irPath=j.at("irPath"); v.fullRig=j.at("fullRig"); v.tremolo=j.value("tremolo",false);
+    v.modelPath=j.at("modelPath"); v.irPath=j.at("irPath"); v.fullRig=j.at("fullRig"); v.tremolo=j.value("tremolo",false);v.enabled=j.value("enabled",allStages)&allStages;v.voice=j.value("voice",-1);
     if(v.name.empty() || v.name.size()>240 || v.model<101 || v.model>105 || v.cab<106 || v.cab>107 || v.delayMs<1 || v.delayMs>999)
         throw std::runtime_error("Invalid preset.");
     for(int i=0;i<9;++i) if(v.p[i]<mins[i] || v.p[i]>maxs[i]) throw std::runtime_error("Invalid effect setting.");
@@ -109,7 +112,7 @@ public:
         history.fill(0); nextDevice=nextModel=0; lastInput=0; apply(p);
     }
     void apply(const Preset& p){
-        auto& c=engine.control; auto& v=p.p;c.tremolo=p.tremolo;
+        auto& c=engine.control; auto& v=p.p;c.tremolo=p.tremolo;c.delayMs=p.delayMs;c.enabled=p.enabled;
         c.input=db(v[0]); c.output=db(v[1]); c.drive=db(v[2]); c.tone=v[3]*.01f;
         c.echo=v[4]*.01f; c.gate=db(v[5]); c.compression=v[6]*.01f; c.chorus=v[7]*.01f; c.room=v[8]*.01f;
     }

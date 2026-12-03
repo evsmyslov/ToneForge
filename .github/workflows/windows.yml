@@ -18,10 +18,25 @@ jobs:
             if (!$p.WaitForExit(180000)) { $p.Kill(); throw "Timed out $arg" }
             if ($p.ExitCode -ne 0) { Get-Content toneforge-check.txt; throw "Failed $arg" }
           }
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ccc0c76db306eff5b1bdacd24758cb2a2905455
+          path: previous
+      - name: Compare the previous and new DSP on the same Windows runner
+        run: |
+          cmake -S previous -B previous-build -A x64 -DCMAKE_POLICY_VERSION_MINIMUM=3.10
+          cmake --build previous-build --config Release --target ToneForge --parallel 3
+          python tests/compare.py previous-build/Release/ToneForge.exe build/Release/ToneForge.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content performance.md -TotalCount 8
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Bitmap]::FromFile("$PWD/studio-preview.bmp")
+          $image.Save("$PWD/studio-preview.png", [Drawing.Imaging.ImageFormat]::Png)
+          $image.Dispose()
       - name: Collect portable build
         run: |
           mkdir dist
-          Copy-Item build/Release/ToneForge.exe,README.md,THIRD_PARTY_NOTICES.md,toneforge-check.txt,licenses -Destination dist -Recurse
+          Copy-Item build/Release/ToneForge.exe,README.md,THIRD_PARTY_NOTICES.md,toneforge-check.txt,performance.md,studio-preview.png,CHANGELOG.md,licenses -Destination dist -Recurse
           Compress-Archive dist/* ToneForge-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -41,5 +56,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v0.0.2-preview.${GITHUB_RUN_NUMBER}"
+          tag="v0.1.0-studio.${GITHUB_RUN_NUMBER}"
           gh release create "$tag" ToneForge-Windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ToneForge Windows x64 · $tag" --notes "Unsigned personal preview. Open the ZIP and run ToneForge.exe. Includes the DSP verification report."

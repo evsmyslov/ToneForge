@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ToneForge VERSION 0.0.2 LANGUAGES C CXX)
+project(ToneForge VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -54,3 +54,11 @@ if(MSVC)
   target_compile_options(ToneForge PRIVATE /utf-8)
   target_compile_options(model PRIVATE /bigobj /EHsc)
 endif()
+FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG f5befd2d29e66809cd1110a152e375a7f1981f06 SOURCE_SUBDIR unused)
+FetchContent_MakeAvailable(imgui)
+add_library(studio_ui STATIC
+  ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp
+  ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp)
+target_include_directories(studio_ui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_link_libraries(ToneForge PRIVATE studio_ui d3d11 d3dcompiler dxgi dwmapi imm32)
