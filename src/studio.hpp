@@ -64,8 +64,8 @@ struct Studio:Session{
     if(!quick){if(button(library?"Library −":"Library +")){library=!library;store();}ui::SameLine();}
     if(button("<"))step(-1);tip("Предыдущий пресет");ui::SameLine();
     if(button(">"))step(1);tip("Следующий пресет");ui::SameLine();
-    if(button("Save"))save();ui::SameLine();
-    if(button("Fav",stars.count(edit.name))){flipFavorite();}ui::SameLine();
+    if(!quick){if(button("Save"))save();ui::SameLine();
+    if(button("Fav",stars.count(edit.name))){flipFavorite();}ui::SameLine();}
     if(button("Bypass",audio.bypass)){audio.bypass=!audio.bypass;audio.rig.engine.control.bypass=audio.bypass;}ui::SameLine();
     if(button("Tuner",view==2)){view=view==2?0:2;}ui::SameLine();
     if(button(quick?"Studio":"Quick Play",quick))quickMode();
@@ -180,7 +180,17 @@ struct Studio:Session{
             ui::EndCombo();}
         if(!amp){bool full=edit.fullRig;if(ui::Checkbox("Кабинет уже записан в NAM",&full)){auto p=edit;p.fullRig=full;use(p);}}
     }else{
-        heading(m.type);knob(m.control);ui::SameLine();ui::BeginGroup();ui::TextWrapped("%s",m.caption);
+        heading(m.type);
+        auto top=ui::GetCursorScreenPos();
+        float pedalWidth=S(130),pedalHeight=S(166);
+        d->AddRectFilled(top,{top.x+pedalWidth,top.y+pedalHeight},IM_COL32(48,49,50,255),S(4));
+        d->AddRect(top,{top.x+pedalWidth,top.y+pedalHeight},IM_COL32(87,88,86,255),S(4));
+        for(float x:{top.x+S(6),top.x+pedalWidth-S(6)})for(float y:{top.y+S(6),top.y+pedalHeight-S(6)}){
+            d->AddCircleFilled({x,y},S(2),line,8);d->AddLine({x-S(1),y},{x+S(1),y},mutedInk);
+        }
+        ui::BeginGroup();ui::SetCursorScreenPos({top.x+S(16),top.y+S(8)});knob(m.control);
+        ui::SetCursorScreenPos({top.x,top.y+pedalHeight});ui::Dummy({pedalWidth,0});ui::EndGroup();
+        ui::SameLine();ui::BeginGroup();ui::TextWrapped("%s",m.caption);
         if(stage==Delay){ui::SetNextItemWidth(S(112));ui::DragInt("Time",&edit.delayMs,1,1,999,"%d ms",ImGuiSliderFlags_AlwaysClamp);}
         if(stage==Mod)ui::Checkbox("Тремоло",&edit.tremolo);ui::EndGroup();
     }

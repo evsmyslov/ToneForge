@@ -77,7 +77,7 @@ void smokeState(Studio& s){
     s.selected=5;s.edit=s.bank[5];s.edit.p[0]=-8;s.saveAs("Smoke / Glass",false);s.flipFavorite();s.sidebar=305;s.library=false;s.store();
     Studio reload;reload.load();check(reload.edit.name=="Smoke / Glass" && reload.edit.p[0]==-8&&reload.stars.count(reload.edit.name)&&!reload.library && reload.sidebar==305,"Persistence");
     reload.saveAs("Renamed",true);reload.remove();check(reload.bank.size()==7,"Preset CRUD");
-    s.select(0);s.library=true;s.sidebar=250;s.view=0;s.quick=false;s.stage=AmpStage;
+    s.remove();s.select(0);s.library=true;s.sidebar=250;s.view=0;s.quick=false;s.stage=AmpStage;
     PitchProbe probe;probe.wanted=true;std::array<float,4096> sine{};
     for(int i=0;i<4096;i++)sine[i]=.2f*std::sin(i*6.2831853f*110/48000);
     probe.capture(sine.data(),4096,1,0);check(std::abs(probe.read(48000)-110)<1,"Tuner A2");
@@ -96,7 +96,9 @@ int run(HINSTANCE instance,bool smoke){
     if(!win)throw std::runtime_error("Cannot create ToneForge window");state.window=win;
     Graphics gfx;gfx.init(win);IMGUI_CHECKVERSION();ui::CreateContext();auto& io=ui::GetIO();io.IniFilename=nullptr;io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard;
     wchar_t sys[MAX_PATH]{};GetWindowsDirectoryW(sys,MAX_PATH);auto fonts=fs::path(sys)/L"Fonts";
-    auto font=[&](const char* name,float size){auto f=fonts/name;return fs::exists(f)?io.Fonts->AddFontFromFileTTF(f.string().c_str(),size,nullptr,io.Fonts->GetGlyphRangesCyrillic()):nullptr;};
+    ImFontGlyphRangesBuilder glyphs;glyphs.AddRanges(io.Fonts->GetGlyphRangesCyrillic());
+    glyphs.AddText("−—–…→×·");ImVector<ImWchar> ranges;glyphs.BuildRanges(&ranges);
+    auto font=[&](const char* name,float size){auto f=fonts/name;return fs::exists(f)?io.Fonts->AddFontFromFileTTF(f.string().c_str(),size,nullptr,ranges.Data):nullptr;};
     io.FontDefault=font("segoeui.ttf",16);state.display=font("seguisb.ttf",28);state.mono=font("consola.ttf",14);
     ImGui_ImplWin32_Init(win);ImGui_ImplDX11_Init(gfx.device.Get(),gfx.context.Get());ShowWindow(win,SW_SHOW);
     auto draw=[&](bool full,float dpi){
