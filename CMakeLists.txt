@@ -17,7 +17,8 @@ foreach(feature PA_USE_DS PA_USE_WDMKS PA_USE_WDMKS_DEVICE_INFO PA_BUILD_SHARED_
   set(${feature} OFF CACHE BOOL "" FORCE)
 endforeach()
 set(PA_USE_WMME ON CACHE BOOL "" FORCE)
-FetchContent_Declare(pa GIT_REPOSITORY https://github.com/aholzinger/portaudio.git GIT_TAG dc3277633bf7234fddd4ba08415c0bbbd9d30071)
+FetchContent_Declare(pa GIT_REPOSITORY https://github.com/aholzinger/portaudio.git GIT_TAG dc3277633bf7234fddd4ba08415c0bbbd9d30071
+  PATCH_COMMAND git apply --whitespace=nowarn ${CMAKE_CURRENT_SOURCE_DIR}/cmake/cwasio-compat.patch)
 FetchContent_MakeAvailable(pa)
 endif()
 FetchContent_Declare(nam GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git GIT_TAG d3189ed482ded880c128bf312941266c4fa5ceec GIT_SUBMODULES Dependencies/eigen SOURCE_SUBDIR unused)

@@ -1,3 +1,7 @@
+## ASIO device discovery
+
+- Accept standard ASIO drivers that decline cwASIO instance naming. Use the correct backend for channel labels and the control panel. Audio I/O diagnostics list x64 and x86 registrations separately from available devices.
+
 # 0.1.0 Studio preview
 
 - Native Win32/D3D11 equipment editor, preset library, fixed signal chain and Quick Play.

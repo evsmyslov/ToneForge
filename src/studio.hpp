@@ -254,7 +254,11 @@ struct Studio:Session{
     if(button("Обновить"))audio.scan();ui::SameLine();if(button("Тест наушников"))audio.headphoneTest();
     ui::EndDisabled();ui::Separator();knob(0,true);ui::SameLine();knob(1,true);
     if(first&&audio.stream&&audio.rig.engine.inPeak.load()>.001f){first=false;store();}
-    if(audio.inputId<0 && audio.driver==paCwASIO)ui::TextWrapped("ASIO не обнаружен. Закройте REAPER, обновите устройства и проверьте установку 64-битного драйвера ASIO4ALL.");
+    if(audio.inputId<0 && audio.driver==paCwASIO)ui::TextWrapped("Нет доступного входа ASIO. Закройте REAPER и нажмите «Обновить». Ниже можно проверить, какие драйверы зарегистрированы в Windows и какие каналы удалось открыть для выбора.");
+    if(ui::CollapsingHeader("Диагностика устройств")){
+        if(button("Скопировать отчёт"))ui::SetClipboardText(audio.discoveryReport.c_str());
+        ui::TextWrapped("%s",audio.discoveryReport.c_str());
+    }
  }
  void tuner(){
     textColor(copper,"CHROMATIC TUNER");heading("Тюнер");ui::TextWrapped("Включите звук и сыграйте одну открытую струну. Опорная частота A4 = 440 Hz.");

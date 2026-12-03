@@ -42,6 +42,39 @@ struct Audio {
         }
         return ids;
     }
+    std::string discoveryReport;
+    static std::string registrations(REGSAM view){
+        HKEY key{};auto status=RegOpenKeyExW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\ASIO",0,KEY_ENUMERATE_SUB_KEYS|view,&key);
+        if(status==ERROR_FILE_NOT_FOUND)return "нет записей";
+        if(status!=ERROR_SUCCESS)return "ошибка чтения "+std::to_string(status);
+        std::string names;
+        for(DWORD i=0;;++i){
+            wchar_t name[256]{};DWORD len=256;
+            auto e=RegEnumKeyExW(key,i,name,&len,nullptr,nullptr,nullptr,nullptr);
+            if(e==ERROR_NO_MORE_ITEMS)break;
+            if(e!=ERROR_SUCCESS){names+=" [ошибка "+std::to_string(e)+"]";break;}
+            if(!names.empty())names+=", ";
+            names+=utf(std::wstring(name,len));
+        }
+        RegCloseKey(key);return names.empty()?"нет записей":names;
+    }
+    void describeScan(PaError initResult){
+        discoveryReport="ToneForge Windows x64 | PortAudio: "+std::string(Pa_GetErrorText(initResult));
+        discoveryReport+="\nASIO x64: "+registrations(KEY_WOW64_64KEY);
+        discoveryReport+="\nASIO x86: "+registrations(KEY_WOW64_32KEY);
+        if(!initialized)return;
+        for(auto api:{paCwASIO,paWASAPI,paMME}){
+            auto index=Pa_HostApiTypeIdToHostApiIndex(api);
+            auto info=index>=0?Pa_GetHostApiInfo(index):nullptr;
+            discoveryReport+="\n"+std::string(api==paCwASIO?"ASIO":api==paWASAPI?"WASAPI":"MME")+": ";
+            if(!info){discoveryReport+="модуль недоступен";continue;}
+            discoveryReport+=std::to_string(info->deviceCount)+" устр.";
+            for(int n=0;n<info->deviceCount;++n){
+                auto d=Pa_GetDeviceInfo(Pa_HostApiDeviceIndexToDeviceIndex(index,n));
+                if(d)discoveryReport+="\n  "+std::string(d->name)+" (in "+std::to_string(d->maxInputChannels)+", out "+std::to_string(d->maxOutputChannels)+")";
+            }
+        }
+    }
     void chooseDevices(std::string in={},std::string out={}){
         auto pick=[&](bool capture,const std::string& name){
             auto choices=available(capture);
@@ -58,7 +91,7 @@ struct Audio {
     }
     void scan(){
         auto in=deviceName(inputId),out=deviceName(outputId);stop();if(initialized)Pa_Terminate();
-        initialized=Pa_Initialize()==paNoError;chooseDevices(in,out);
+        auto result=Pa_Initialize();initialized=result==paNoError;chooseDevices(in,out);describeScan(result);
         error=!initialized;message=initialized?"Выберите устройства и проверьте наушники.":"Не удалось запустить PortAudio.";
     }
     void poll(){

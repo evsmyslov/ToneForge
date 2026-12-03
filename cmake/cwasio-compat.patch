@@ -1,0 +1,70 @@
+--- a/src/hostapi/cwasio/pa_cwasio.c
++++ b/src/hostapi/cwasio/pa_cwasio.c
+@@ -327,10 +327,9 @@
+     long errorCode = cwASIOload(id, &theAsioDriver);
+     if (errorCode != 0 || driverName == NULL || theAsioDriver == NULL || theAsioDriver->lpVtbl == NULL)
+         return ASE_InvalidParameter;
+-    cwASIOError result = theAsioDriver->lpVtbl->future(theAsioDriver, kcwASIOsetInstanceName, (void*) driverName);
+-    if (result == ASE_SUCCESS)
+-        result = ASE_OK;
+-    return result;
++    /* Instance naming is a cwASIO extension. Standard drivers may decline it. */
++    theAsioDriver->lpVtbl->future(theAsioDriver, kcwASIOsetInstanceName, (void*) driverName);
++    return ASE_OK;
+ }
+ 
+ static cwASIOError cwASIOUnload(void) {
+@@ -2221,7 +2220,7 @@
+                     cwAsioDeviceInfo->driverName = namesAndDescs[i].name;
+                     deviceInfo->structVersion    = 2;
+                     deviceInfo->hostApi          = hostApiIndex;
+-                    deviceInfo->name             = namesAndDescs[i].desc;
++                    deviceInfo->name             = *namesAndDescs[i].desc ? namesAndDescs[i].desc : namesAndDescs[i].name;
+ 
+                     PA_DEBUG(("Using cwASIO device %s with cwASIO driver index %d and PaUtilHostApiRepresentation::deviceInfos index %d\n",
+                         namesAndDescs[i].name, i, deviceIndex));
+@@ -4998,7 +4997,7 @@
+     /*
+         COM will be handled correctly by cwASIO. No need for us to take care about this.
+     */
+-    result = PaUtil_GetHostApiRepresentation( &hostApi, paASIO );
++    result = PaUtil_GetHostApiRepresentation( &hostApi, paCwASIO );
+     if( result != paNoError )
+         goto error;
+ 
+@@ -5029,7 +5028,7 @@
+         goto error;
+     }
+ 
+-    if( cwASIOLoad( cwAsioHostApi->openAsioDriverInfo.cwAsioDriverInfo.base.name , clsid ) != ASE_OK )
++    if( cwASIOLoad( cwAsioDeviceInfo->driverName, clsid ) != ASE_OK )
+     {
+         result = paUnanticipatedHostError;
+         goto error;
+@@ -5112,7 +5111,7 @@
+     PaCwAsioDeviceInfo *cwAsioDeviceInfo;
+ 
+ 
+-    result = PaUtil_GetHostApiRepresentation( &hostApi, paASIO );
++    result = PaUtil_GetHostApiRepresentation( &hostApi, paCwASIO );
+     if( result != paNoError )
+         goto error;
+ 
+@@ -5145,7 +5144,7 @@
+     PaCwAsioDeviceInfo * cwAsioDeviceInfo;
+ 
+ 
+-    result = PaUtil_GetHostApiRepresentation( &hostApi, paASIO );
++    result = PaUtil_GetHostApiRepresentation( &hostApi, paCwASIO );
+     if( result != paNoError )
+         goto error;
+ 
+@@ -5185,7 +5184,7 @@
+     if( result != paNoError )
+         return result;
+ 
+-    result = PaUtil_GetHostApiRepresentation( &hostApi, paASIO );
++    result = PaUtil_GetHostApiRepresentation( &hostApi, paCwASIO );
+     if( result != paNoError )
+         return result;
+ 

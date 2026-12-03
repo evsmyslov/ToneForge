@@ -8,6 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -A x64 -DCMAKE_POLICY_VERSION_MINIMUM=3.10
+      - run: python tests/asio_load.py build/_deps/pa-src/src/hostapi/cwasio/pa_cwasio.c
       - run: cmake --build build --config Release --target ToneForge engine_test --parallel 3
       - run: ctest --test-dir build -C Release --output-on-failure
       - name: Exercise packaged models and desktop startup
