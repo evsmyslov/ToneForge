@@ -1,3 +1,7 @@
+# Обновление подключения и редактора
+
+Семь пресетов, включая Hallelujah и Dream Brother. Отдельная проверка наушников, индикаторы, подбор формата и резервный MME. Личные пресеты из предыдущей версии мигрируют при чтении. Аппаратный тест Audiowave остаётся открытым.
+
 # 0.0.2 personal preview
 
 Windows x64 standalone first-sound / first-real-tone candidate. Five editable NAM + WAV inspired tones are available for audition. ASIO and WASAPI device selection, mono input channel to stereo output, meters, reported I/O latency, CPU, dropouts, limiter, bypass, mute, searchable library, favorites and JSON personal presets implemented.

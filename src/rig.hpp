@@ -34,7 +34,9 @@ inline std::vector<Preset> factory(){
         {"Afterlife Rhythm","Synyster Gates / Avenged Sevenfold","","",102,106,240,false,{0,-12,2,7,0,-55,4,0,2}},
         {"Change","Stephen Carpenter / Deftones","","",103,106,380,false,{0,-12,1,-17,5,-62,5,9,11}},
         {"Can't Stop","John Frusciante / Red Hot Chili Peppers","","",104,107,150,false,{0,-10,1,18,0,-69,47,0,3}},
-        {"Like a Stone","Tom Morello / Audioslave","","",105,107,405,false,{0,-12,0,-12,8,-69,12,52,10},true}};
+        {"Like a Stone","Tom Morello / Audioslave","","",105,107,405,false,{0,-12,0,-12,8,-69,12,52,10},true},
+        {"Hallelujah","Jeff Buckley","","",104,107,310,false,{0,-10,-7,10,9,-84,14,0,48}},
+        {"Dream Brother","Jeff Buckley","","",104,107,405,false,{0,-10,-5,-10,22,-82,10,34,35}}};
 }
 constexpr int mins[]={-24,-48,-12,-80,0,-90,0,0,0};
 constexpr int maxs[]={18,0,18,80,65,-30,100,60,60};
