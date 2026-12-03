@@ -24,7 +24,8 @@ struct Audio {
     int sampleRate=44100,bufferSize=256;PaHostApiTypeId driver=paCwASIO;
     bool bypass=false,muted=true,exclusiveMode=false,initialized=false,error=false;
     int selectors[2]{0,1};
-    std::atomic<unsigned> xruns{};
+    std::atomic<unsigned> xruns{},callbackFrames{};
+    static_assert(std::atomic<unsigned>::is_always_lock_free);
     std::string message;
     void say(const std::wstring& s){message=utf(s);}
     PaCwAsioStreamInfo asioRouting(){
@@ -100,7 +101,7 @@ struct Audio {
     }
     ~Audio(){stop();if(initialized)Pa_Terminate();}
     static int audio(const void* in,void* out,unsigned long n,const PaStreamCallbackTimeInfo*,PaStreamCallbackFlags flags,void* ctx){
-        auto& self=*static_cast<Audio*>(ctx);if(flags&(paInputOverflow|paOutputUnderflow))++self.xruns;
+        auto& self=*static_cast<Audio*>(ctx);self.callbackFrames.store(unsigned(n),std::memory_order_relaxed);if(flags&(paInputOverflow|paOutputUnderflow))++self.xruns;
         auto mxcsr=_mm_getcsr();_mm_setcsr(mxcsr|0x8040);
         self.pitch.capture(static_cast<const float*>(in),int(n),self.stride,self.channel);
         self.rig.render(static_cast<const float*>(in),static_cast<float*>(out),int(n),self.stride,self.channel);
@@ -170,10 +171,21 @@ struct Audio {
             PaStreamParameters out{outputId,2,paFloat32,shared?std::max(latency,outDev->defaultLowOutputLatency):latency,info};
             auto routing=asioRouting();if(type==paCwASIO)out.hostApiSpecificStreamInfo=&routing;
             PaStream* candidate=nullptr;
-            auto e=Pa_OpenStream(&candidate,&in,&out,rate,buffer,paClipOff,audio,this);
+            bool singleInput=type==paCwASIO;
+            PaCwAsioStreamInfo guitarRouting=routing;
+            guitarRouting.channelSelectors=&inputChannel;
+            if(singleInput){in.channelCount=1;in.hostApiSpecificStreamInfo=&guitarRouting;}
+            // Keep the requested device period in suggestedLatency. Accept the driver's
+            // actual period directly, even when it is not a multiple of the requested one.
+            auto frames=singleInput?paFramesPerBufferUnspecified:static_cast<unsigned long>(buffer);
+            auto e=Pa_OpenStream(&candidate,&in,&out,rate,frames,paClipOff,audio,this);
+            if(e!=paNoError && singleInput){
+                singleInput=false;in.channelCount=channels;in.hostApiSpecificStreamInfo=nullptr;
+                e=Pa_OpenStream(&candidate,&in,&out,rate,buffer,paClipOff,audio,this);
+            }
             if(e==paNoError){
                 try{rig.prepare(edit,rate);}catch(...){Pa_CloseStream(candidate);throw;}
-                stride=channels; rig.engine.control.mute=true;rig.engine.control.bypass=bypass;
+                stride=in.channelCount;channel=singleInput?0:inputChannel; rig.engine.control.mute=true;rig.engine.control.bypass=bypass;
                 e=Pa_StartStream(candidate);
                 if(e==paNoError){stream=candidate;actualRate=rate;usingExclusive=exclusive;return true;}
                 Pa_CloseStream(candidate);
@@ -185,7 +197,7 @@ struct Audio {
         };
         auto tryPair=[&](int inId,int outId,bool wasapi){
             auto input=Pa_GetDeviceInfo(inId);
-            int channels=std::max(channel+1,std::min(2,input->maxInputChannels));
+            int channels=std::max(inputChannel+1,std::min(2,input->maxInputChannels));
             if(wasapi && exclusiveMode && attempt(inId,outId,requested,channels,true,false))return true;
             std::set<int> seen;
             for(int hz:{requested,int(input->defaultSampleRate),int(Pa_GetDeviceInfo(outId)->defaultSampleRate),44100,48000}){
@@ -194,7 +206,7 @@ struct Audio {
             }
             return wasapi && attempt(inId,outId,requested,channels,false,true);
         };
-        xruns=0;
+        xruns=0;callbackFrames=0;
         bool ok=tryPair(a,b,api==paWASAPI);
         if(!ok && api==paWASAPI){
             int mi=mmePeer(a,true),mo=mmePeer(b,false);

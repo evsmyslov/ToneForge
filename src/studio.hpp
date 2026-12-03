@@ -258,8 +258,15 @@ struct Studio:Session{
     if(first&&audio.stream&&audio.rig.engine.inPeak.load()>.001f){first=false;store();}
     if(audio.inputId<0 && audio.driver==paCwASIO)ui::TextWrapped("Нет доступного входа ASIO. Закройте REAPER и нажмите «Обновить». Ниже можно проверить, какие драйверы зарегистрированы в Windows и какие каналы удалось открыть для выбора.");
     if(ui::CollapsingHeader("Диагностика устройств")){
-        if(button("Скопировать отчёт"))ui::SetClipboardText(audio.discoveryReport.c_str());
-        ui::TextWrapped("%s",audio.discoveryReport.c_str());
+        std::string report=audio.discoveryReport;
+        if(audio.stream)if(auto si=Pa_GetStreamInfo(audio.stream)){
+            char timing[256];
+            snprintf(timing,sizeof(timing),"\nПоток %.0f Гц · запрос %d · блок обработки %u\nОценка драйвера: вход %.2f мс / выход %.2f мс",
+                si->sampleRate,audio.bufferSize,audio.callbackFrames.load(),1000*si->inputLatency,1000*si->outputLatency);
+            report+=timing;
+        }
+        if(button("Скопировать отчёт"))ui::SetClipboardText(report.c_str());
+        ui::TextWrapped("%s",report.c_str());
     }
  }
  void tuner(){
@@ -280,7 +287,7 @@ struct Studio:Session{
     auto d=audio.deviceName(audio.inputId);ui::SameLine();ui::TextDisabled("%s / %s",driverName(audio.driver),d.empty()?"—":d.c_str());
     meter("IN",in,S(108));ui::SameLine();meter("OUT",out,S(108));ui::SameLine();
     auto si=run?Pa_GetStreamInfo(audio.stream):nullptr;
-    ui::BeginGroup();ui::Text("%.1f kHz   /   %d smp",audio.sampleRate/1000.,audio.bufferSize);
+    ui::BeginGroup();ui::Text("%.1f kHz   /   %u smp",audio.sampleRate/1000.,run?audio.callbackFrames.load():unsigned(audio.bufferSize));
     if(si)ui::TextDisabled("I/O ~%.1f ms   CPU %.1f%%   XRUN %u",1000*(si->inputLatency+si->outputLatency),100*Pa_GetStreamCpuLoad(audio.stream),audio.xruns.load());else ui::TextDisabled("I/O  —     CPU  —");ui::EndGroup();
     if(audio.error||!infoMessage.empty()||view==1){ui::TextWrapped("%s",audio.error||infoMessage.empty()?audio.message.c_str():infoMessage.c_str());}
  }

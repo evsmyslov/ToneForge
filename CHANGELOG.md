@@ -1,3 +1,7 @@
+## ASIO monitoring
+
+Use the selected physical mono input and process the native callback period. Retry the prior channel layout for incompatible drivers. Live diagnostics separate input and output latency and requested vs delivered callback frames.
+
 ## Song tones
 
 Revoiced both Buckley and Afterlife presets. Added a separate Change intro, clean combo cabinet and damped hall. Accompanying WAV comparisons are level matched.
